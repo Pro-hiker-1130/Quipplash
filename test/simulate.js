@@ -191,7 +191,7 @@ async function playGame(bots, { behave = () => 'answer', display = null, onAnswe
           assert.equal(side.points, side.votes * 100 * mult + (sweep ? 250 * mult : 0), 'points formula');
           // Only the winning answer's author is revealed; a tie reveals nobody.
           assert.equal(side.won, rev.result.winner === i, 'won flag');
-          assert.equal(side.author != null, side.won, 'author shown only for the winner');
+          assert.ok(side.author, 'both authors revealed once the votes are in');
           assert.equal(side.authorId, undefined, 'author ids never sent');
         });
         // Each player can find their own answer (and only theirs) via `mine`.
@@ -204,7 +204,7 @@ async function playGame(bots, { behave = () => 'answer', display = null, onAnswe
             if (mineSides.length) {
               owners++;
               scores[s.me.id] += mineSides[0].points;
-              if (mineSides[0].won) assert.equal(mineSides[0].author, s.me.name, 'winner named correctly');
+              assert.equal(mineSides[0].author, s.me.name, 'author named correctly');
             }
           })
         );
@@ -248,7 +248,7 @@ async function playGame(bots, { behave = () => 'answer', display = null, onAnswe
       for (const e of rev.result.entries) {
         assert.equal(e.points, e.votes * 300 + (e.sweep ? 750 : 0), 'final points formula');
         assert.equal(e.won, top > 0 && e.votes === top, 'final won flag');
-        assert.equal(e.author != null, e.won, 'final: only winners are named');
+        assert.ok(e.author, 'final: every author revealed');
         assert.equal(e.authorId, undefined, 'author ids never sent');
       }
       await Promise.all(

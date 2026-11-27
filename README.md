@@ -35,8 +35,8 @@ To use a TV or laptop as the Big Screen, open the URL on it and tap **📺 Use t
 |---|---|
 | **Answer** (90 s) | Each player privately gets **2 prompts**, and every prompt goes to exactly **2 players**. Answers are limited to 80 characters. A prompt left blank counts as "No answer". |
 | **Vote** (20 s per matchup) | Matchups are shown one at a time and answers are **anonymous**. The two authors can't vote on their own matchup. Everyone else picks the funnier answer. Only the number of missing votes is shown, so nobody can work out the authors from who isn't voting. |
-| **Reveal** | Shows the vote split and who voted for each answer. **Only the winning answer's author is revealed.** The losing answer stays anonymous, though its author sees it marked as theirs on their own phone. In a tie, both answers stay anonymous. **Points = votes × 100 × round multiplier.** An answer that gets every vote earns a **Clean Sweep** bonus of +250 × the multiplier. If only one player answered, that player wins automatically with a Clean Sweep. |
-| **Rounds** | Round 1 is ×1 and Round 2 is ×2. In the **Final Round** (×3), everyone answers one shared prompt and each player gets **3 votes** to spread across other players' answers. Only the answer with the most votes is credited to its author; if several tie for the most, all of them are. Players can put more than one vote on the same answer, but can't vote for their own. |
+| **Reveal** | Shows the vote split and who voted for each answer. Once the votes are in, **both authors are revealed**, and the winner gets a 👑. **Points = votes × 100 × round multiplier.** An answer that gets every vote earns a **Clean Sweep** bonus of +250 × the multiplier. If only one player answered, that player wins automatically with a Clean Sweep. |
+| **Rounds** | Round 1 is ×1 and Round 2 is ×2. In the **Final Round** (×3), everyone answers one shared prompt and each player gets **3 votes** to spread across other players' answers. Authors are revealed with the results. Players can put more than one vote on the same answer, but can't vote for their own. |
 | **Game over** | Final scoreboard and winner. The VIP can tap **Play again** to go back to the lobby with the same players. |
 
 The phase moves on as soon as everyone has answered or voted, so nobody waits for the full timer. The VIP can tap **Next ▸** to skip ahead on reveal and scoreboard screens.
@@ -85,7 +85,7 @@ prompts.json      180 original prompts ({ "text", "family" })
 test/simulate.js  End-to-end test that plays full games with simulated socket clients
 ```
 
-The server is the single source of truth. After every change it sends each client a **personalized view** of the game. Players never receive other players' prompts. Authors' identities aren't sent to phones until their answer wins, so they can't be found by inspecting the page either. The client only renders that view and sends actions.
+The server is the single source of truth. After every change it sends each client a **personalized view** of the game. Players never receive other players' prompts. Authors' identities aren't sent to phones until the votes are counted, so they can't be found by inspecting the page during voting either. The client only renders that view and sends actions.
 
 ## Tests
 

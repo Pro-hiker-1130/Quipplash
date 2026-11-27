@@ -449,11 +449,10 @@
     };
   }
 
-  // Authors stay anonymous unless their answer won.
+  // Authors are hidden during voting and pop up once the result is in.
   function authorTag(side) {
-    if (side.author) return `<span class="author reveal-pop">✍️ ${esc(side.author)}</span>`;
-    if (side.mine) return '<span class="muted">🤫 Yours (hidden)</span>';
-    return '<span class="muted">🤫 Anonymous</span>';
+    const you = side.mine ? ' (you)' : '';
+    return `<span class="author reveal-pop">${side.won ? '👑' : '✍️'} ${esc(side.author)}${you}</span>`;
   }
 
   function resultCard(side, maxVotes) {
@@ -483,7 +482,7 @@
       };
     }
     const total = r.sides[0].votes + r.sides[1].votes;
-    const note = r.nobody ? 'Nobody answered this one! 🦗' : r.forfeit != null ? "One player didn't answer — automatic win!" : '';
+    const note = r.nobody ? 'Nobody answered this one! 🦗' : r.forfeit != null ? `${esc(r.sides[r.forfeit].author)} didn't answer — automatic win!` : '';
     const mine = r.sides.find((s) => s.mine);
     const body = compact
       ? `<div class="card dark center"><div class="big-emoji">📺</div><p>Check the big screen!</p>${mine ? `<p>Your answer got <b>${mine.votes}</b> vote(s): <b>+${fmt(mine.points)}</b>${mine.sweep ? ' 🧹 Clean Sweep!' : ''}</p>` : ''}</div>`

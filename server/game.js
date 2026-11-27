@@ -566,8 +566,8 @@ class Room {
       .sort((a, b) => b.score - a.score);
   }
 
-  // Results as players see them: only a winning answer's author is named; everyone else stays
-  // anonymous. `mine` lets each player find their own answer without exposing anyone else's.
+  // Results as players see them. Authors stay hidden while voting and are only sent here,
+  // once the votes are counted. Internal player ids are never sent.
   publicResult(viewerId) {
     const r = this.result;
     const reveal = (side, won) => ({
@@ -578,7 +578,7 @@ class Room {
       sweep: side.sweep,
       won,
       mine: side.authorId === viewerId,
-      author: won ? side.author : null,
+      author: side.author,
     });
     if (r.final) {
       const top = Math.max(0, ...r.entries.map((e) => e.votes));
