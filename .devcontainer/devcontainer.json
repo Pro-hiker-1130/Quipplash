@@ -1,0 +1,22 @@
+// GitHub Codespaces setup: open a codespace on this repo and the game starts by itself.
+// The terminal prints a link to share with friends. See "Play via GitHub Codespaces" in README.md.
+{
+  "name": "Punchline Panic",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "postCreateCommand": "npm install",
+  // Runs in a terminal each time you open the codespace: starts the server, makes port 3000
+  // public so friends can join without a GitHub login, and prints the link.
+  "postAttachCommand": "bash .devcontainer/start.sh",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": {
+      "label": "Punchline Panic",
+      "onAutoForward": "silent"
+    }
+  },
+  "customizations": {
+    "codespaces": {
+      "openFiles": ["README.md"]
+    }
+  }
+}

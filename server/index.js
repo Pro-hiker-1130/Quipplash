@@ -229,6 +229,12 @@ if (require.main === module) {
   server.listen(port, '0.0.0.0', () => {
     console.log('\n  🎤  Punchline Panic is running!\n');
     console.log(`  On this computer:   http://localhost:${port}`);
+    if (process.env.CODESPACE_NAME) {
+      // Inside GitHub Codespaces the Wi-Fi addresses are meaningless; .devcontainer/start.sh prints the share link.
+      const domain = process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN || 'app.github.dev';
+      console.log(`  Share this link:    https://${process.env.CODESPACE_NAME}-${port}.${domain}\n`);
+      return;
+    }
     const addrs = lanAddresses();
     for (const a of addrs) console.log(`  On your Wi-Fi:      http://${a}:${port}   <- open this on phones`);
     if (!addrs.length) console.log('  (No network interface found - phones need to be on the same Wi-Fi.)');

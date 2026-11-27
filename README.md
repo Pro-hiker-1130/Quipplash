@@ -52,6 +52,27 @@ Each phone stores a session token in `localStorage`. If a player refreshes, lock
 
 The game doesn't stall when someone disappears. If a disconnected player hasn't come back after about 20 seconds, the game stops waiting for them. Timers always move the game on in any case. If the VIP drops out, the VIP role passes to another connected player after about 15 seconds.
 
+## Play via GitHub Codespaces (nothing to install)
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/pro-hiker-1130/quipplash)
+
+Codespaces runs the game on GitHub's computers. You only need a browser and a GitHub account, and friends can join from anywhere.
+
+1. Click the button above, or on the repo page click **Code → Codespaces → Create codespace**.
+2. Wait for the codespace to finish setting up (about a minute the first time). A terminal opens and prints:
+   ```
+   🎤  Punchline Panic is live! Send this link to your friends:
+       https://<your-codespace>-3000.app.github.dev
+   ```
+3. Send that link to your friends. Open it on your own phone too and tap **Create a new room**.
+
+The setup lives in `.devcontainer/`. It installs the dependencies, starts the server, and makes port 3000 **public** so friends can join without logging in to GitHub. If the terminal says it couldn't make the port public, open the **PORTS** tab, right-click port 3000 and choose **Port Visibility → Public**.
+
+**Good to know:**
+- **Keep the codespace tab open while you play.** A codespace stops after 30 minutes without activity *in the codespace itself*; people playing the game don't count. Raise the limit (up to 4 hours) under GitHub **Settings → Codespaces → Default idle timeout**.
+- **To play again later,** open the same codespace from [github.com/codespaces](https://github.com/codespaces). The game starts again automatically and the link stays the same.
+- **Free usage:** personal accounts get about 60 hours a month on the default 2-core machine. Stop the codespace when you're done (**github.com/codespaces → ⋯ → Stop codespace**) so it doesn't use up your hours.
+
 ## Deploy for free so friends can play over the internet
 
 The server keeps game state in memory and runs as a single Node process, which is all it needs.
