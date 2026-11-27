@@ -62,8 +62,8 @@ class Bot {
     return new Promise((res) => this.socket.emit(event, data, res));
   }
 
-  async create() {
-    const r = await this.emit('create', { name: this.name });
+  async create(playerCount) {
+    const r = await this.emit('create', { name: this.name, playerCount });
     assert.ok(r.ok, JSON.stringify(r));
     this.token = r.token;
     this.code = r.code;
@@ -90,7 +90,7 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 async function makeRoom(n, opts = {}) {
   const bots = [];
   const host = new Bot('Host');
-  await host.create();
+  await host.create(n);
   bots.push(host);
   for (let i = 1; i < n; i++) {
     const b = new Bot(`P${i}`);
@@ -244,8 +244,11 @@ const test = (name, fn) => tests.push({ name, fn });
 test('lobby rules: names, min players, VIP-only start, room codes', async () => {
   const host = new Bot('Ann');
   await host.ready;
-  await host.create();
+  assert.ok((await host.emit('create', { name: 'Ann', playerCount: 11 })).error, 'more than 10 players rejected');
+  assert.ok((await host.emit('create', { name: 'Ann', playerCount: 2 })).error, 'fewer than 3 players rejected');
+  await host.create(10);
   assert.match(host.code, /^[A-Z]{4}$/);
+  assert.equal(host.state.settings.playerCount, 10);
   const dupe = new Bot('ann');
   assert.ok((await dupe.join(host.code)).error, 'duplicate nickname rejected');
   const bad = new Bot('Zed');
@@ -258,20 +261,31 @@ test('lobby rules: names, min players, VIP-only start, room codes', async () => 
   assert.ok((await b.emit('start')).error, 'non-VIP cannot start');
   await host.waitFor((s) => s.players.length === 3);
   assert.equal(host.state.me.vip, true);
-  // fill the room to 8 and check the 9th is refused
+  assert.ok((await host.emit('start')).error, 'cannot start until the chosen player count has joined');
+  assert.ok((await b.emit('settings', { playerCount: 3 })).error, 'only VIP sets the player count');
+  assert.ok((await host.emit('settings', { playerCount: 2 })).error, 'count below 3 rejected');
+  // lower the count to 3: the room is now full and can start
+  assert.ok((await host.emit('settings', { playerCount: 3 })).ok);
+  const late = new Bot('Late');
+  assert.match((await late.join(host.code)).error, /full/, 'room is full at the chosen count');
+  late.close();
+  // raise it back to 10, fill the room and check the 11th is refused
+  assert.ok((await host.emit('settings', { playerCount: 10 })).ok);
   const extra = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 7; i++) {
     const x = new Bot(`X${i}`);
     assert.ok((await x.join(host.code)).ok);
     extra.push(x);
   }
-  const ninth = new Bot('Nine');
-  assert.ok((await ninth.join(host.code)).error, '9th player rejected');
+  const ninth = new Bot('Eleven');
+  assert.ok((await ninth.join(host.code)).error, '11th player rejected');
+  assert.ok((await host.emit('settings', { playerCount: 11 })).error, 'count above 10 rejected');
   // VIP kicks a player
-  await host.waitFor((s) => s.players.length === 8);
+  await host.waitFor((s) => s.players.length === 10);
+  assert.ok((await host.emit('settings', { playerCount: 9 })).error, 'cannot lower count below players in the room');
   const victim = host.state.players.find((p) => p.name === 'X0');
   assert.ok((await host.emit('kick', { playerId: victim.id })).ok);
-  await host.waitFor((s) => s.players.length === 7, 'kick');
+  await host.waitFor((s) => s.players.length === 9, 'kick');
   assert.ok(extra[0].events.includes('kicked') || (await sleep(100), extra[0].events.includes('kicked')));
   [host, dupe, bad, b, c, ninth, ...extra].forEach((x) => x.close());
 });
@@ -294,8 +308,8 @@ test('full game with 5 players + big screen display', async () => {
   [...bots, display].forEach((b) => b.close());
 });
 
-test('full game with 8 players (maximum), family-friendly filter + custom prompts', async () => {
-  const bots = await makeRoom(8, { familyFriendly: true });
+test('full game with 10 players (maximum), family-friendly filter + custom prompts', async () => {
+  const bots = await makeRoom(10, { familyFriendly: true });
   const host = bots[0];
   const customs = ['Custom one: the best sandwich ___', 'Custom two: a pirate’s favorite app', 'Custom three: ___ for breakfast'];
   for (const text of customs) assert.ok((await host.emit('addPrompt', { text })).ok);

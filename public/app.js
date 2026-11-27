@@ -14,6 +14,8 @@
   let lastKey = null;
   let current = null; // the screen currently mounted
   let homeMode = 'player'; // 'player' | 'display'
+  const MIN_COUNT = 3;
+  const MAX_COUNT = 10;
 
   // ---------- storage (localStorage can throw in private mode) ----------
   const store = {
@@ -26,6 +28,7 @@
   };
   let session = store.get(SESSION_KEY, {}); // { code, token, name, display }
   const drafts = store.get(DRAFT_KEY, {});
+  let createCount = Math.min(MAX_COUNT, Math.max(MIN_COUNT, Number(session.playerCount) || 4));
   const saveSession = (patch) => { session = { ...session, ...patch }; store.set(SESSION_KEY, session); };
   const saveDraft = (id, text) => { drafts[id] = text; store.set(DRAFT_KEY, drafts); };
 
@@ -157,7 +160,7 @@
           ? `<button class="x" data-action="kick" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">✕</button>` : '';
         return `<div class="${cls}">${avatar(p)}<span class="name">${esc(p.name)}</span>${p.connected ? '' : '<span class="small">💤</span>'}${tag}${kick}</div>`;
       })
-      .join('')}</div>`;
+      .join('')}${opts.slots ? '<div class="player empty"><span class="name">Waiting…</span></div>'.repeat(Math.max(0, opts.slots - state.players.length)) : ''}</div>`;
   }
 
   function scoreList(rows) {
@@ -190,7 +193,7 @@
       key: 'home',
       html: `
         <div class="logo"><span class="a">PUNCHLINE</span><span class="b">PANIC!</span></div>
-        <p class="tagline">The party game where the funniest answer wins.<br>3–8 players · no app needed</p>
+        <p class="tagline">The party game where the funniest answer wins.<br>3–10 players · no app needed</p>
         <form class="card stack" data-form="join">
           <div><label for="name">Your nickname</label>
           <input id="name" type="text" name="name" maxlength="12" autocomplete="nickname" enterkeyhint="next" value="${esc(session.name || '')}" required></div>
@@ -198,15 +201,30 @@
           <input id="code" class="code" type="text" name="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" value="${esc(code)}" placeholder="ABCD"></div>
           <button class="btn" type="submit">Join game</button>
           <div class="divider">or</div>
+          <div class="count-row">
+            <span><b>How many players?</b><br><span class="small muted">Including you</span></span>
+            ${countStepper(createCount, 'create-count')}
+          </div>
           <button class="btn pink" type="button" data-action="create">Create a new room</button>
         </form>
         <button class="link" data-action="home-display">📺 Use this device as the Big Screen</button>`,
     };
   }
 
+  function countStepper(value, action, min = MIN_COUNT, max = MAX_COUNT) {
+    return `<div class="stepper" data-stepper="${action}">
+      <button type="button" class="minus" data-action="${action}" data-delta="-1" ${value <= min ? 'disabled' : ''} aria-label="Fewer players">−</button>
+      <span class="n" aria-live="polite">${value}</span>
+      <button type="button" data-action="${action}" data-delta="1" ${value >= max ? 'disabled' : ''} aria-label="More players">+</button>
+    </div>`;
+  }
+
   function lobbyScreen() {
     const n = state.players.length;
     const { minPlayers, maxPlayers } = state.limits;
+    const target = state.settings.playerCount;
+    const missing = Math.max(0, target - n);
+    const more = (k) => `${k} more player${k === 1 ? '' : 's'}`;
     if (state.isDisplay) {
       return {
         key: 'lobby-display',
@@ -219,10 +237,10 @@
           <div data-region="players"></div>
           <p class="center muted" data-region="hint"></p>`,
         update() {
-          region('players', playersGrid());
-          region('hint', n < minPlayers
-            ? `Waiting for players… ${n}/${maxPlayers} (need ${minPlayers - n} more)`
-            : `${n}/${maxPlayers} players. ${esc(vipName())} (VIP) starts the game from their phone.`);
+          region('players', playersGrid({ slots: target }));
+          region('hint', missing
+            ? `${n}/${target} players joined. Waiting for ${more(missing)}…`
+            : `Everyone's here! ${esc(vipName())} (VIP) starts the game from their phone.`);
         },
       };
     }
@@ -239,6 +257,10 @@
         <div data-region="players"></div>
         ${vip ? `
           <div class="card stack">
+            <div class="count-row">
+              <span><b>Players</b><br><span class="small muted">The room fills up to this many</span></span>
+              <span data-region="count"></span>
+            </div>
             <label class="toggle"><span><b>Family friendly</b><br><span class="small muted">Only use PG prompts</span></span>
               <input type="checkbox" data-action="family"></label>
             <details>
@@ -257,18 +279,20 @@
           <div class="card dark center stack" data-region="wait"></div>`}
         <button class="link" data-action="leave">Leave room</button>`,
       update() {
-        region('players', playersGrid({ kick: true }));
+        region('players', playersGrid({ kick: true, slots: target }));
         if (vip) {
+          region('count', countStepper(target, 'room-count', Math.max(minPlayers, n), maxPlayers));
           const box = $app.querySelector('[data-action="family"]');
           if (box) box.checked = !!state.settings.familyFriendly;
           const list = state.customPrompts || [];
           region('ccount', list.length ? `(${list.length})` : '');
           region('custom', list.map((p) => `<li><span>${esc(p.text)}</span><button data-action="remove-prompt" data-id="${p.id}" aria-label="Remove">✕</button></li>`).join(''));
-          region('start', n < minPlayers
-            ? `<button class="btn" disabled>Need ${minPlayers - n} more player${minPlayers - n === 1 ? '' : 's'}</button>`
+          region('start', missing
+            ? `<button class="btn" disabled>Waiting for ${more(missing)} (${n}/${target})</button>
+               <p class="small muted center" style="margin-top:8px">Someone not coming? Lower the player count above.</p>`
             : `<button class="btn pink" data-action="start">Everybody's in — Start! (${n})</button>`);
         } else {
-          region('wait', `<p>Waiting for <b>${esc(vipName())}</b> to start the game…</p>
+          region('wait', `<p>${missing ? `${n}/${target} players joined. Waiting for ${more(missing)}…` : `Everyone's here! Waiting for <b>${esc(vipName())}</b> to start…`}</p>
             <p class="small muted">${state.settings.familyFriendly ? '👪 Family friendly is on' : ''}${state.customPromptCount ? ` · ${state.customPromptCount} custom prompt(s)` : ''}</p>`);
         }
       },
@@ -518,10 +542,20 @@
         const form = el.closest('form');
         const name = form.elements.name.value.trim();
         if (!name) { form.elements.name.focus(); return toast('Pick a nickname first!'); }
-        const res = await send('create', { name });
-        if (res.ok) saveSession({ code: res.code, token: res.token, name: res.name, display: false });
+        const res = await send('create', { name, playerCount: createCount });
+        if (res.ok) saveSession({ code: res.code, token: res.token, name: res.name, display: false, playerCount: createCount });
         break;
       }
+      case 'create-count': {
+        // Update in place so the nickname being typed isn't wiped by a re-render.
+        createCount = Math.min(MAX_COUNT, Math.max(MIN_COUNT, createCount + Number(el.dataset.delta)));
+        const box = el.closest('[data-stepper]');
+        box.outerHTML = countStepper(createCount, 'create-count');
+        break;
+      }
+      case 'room-count':
+        send('settings', { playerCount: state.settings.playerCount + Number(el.dataset.delta) });
+        break;
       case 'home-display': homeMode = 'display'; render(); break;
       case 'home-player': homeMode = 'player'; render(); break;
       case 'display-create': {

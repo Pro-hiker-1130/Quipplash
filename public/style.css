@@ -146,6 +146,7 @@ textarea { resize: none; min-height: 96px; }
 .player .name { font-weight: 700; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player.off { opacity: .45; }
 .player.me { outline: 2px solid var(--teal); }
+.player.empty { background: none; border: 2px dashed rgba(255,255,255,.18); color: var(--muted); justify-content: center; }
 .player.done { background: rgba(46,230,197,.18); }
 .player .x { background: none; border: 0; color: var(--muted); font-size: 1.2rem; min-width: 36px; min-height: 36px; cursor: pointer; }
 .avatar {
@@ -223,6 +224,7 @@ details[open] > summary::after { content: "▴"; }
 }
 .stepper button.minus { background: #eee6f9; }
 .stepper button:disabled { opacity: .35; }
+.count-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .stepper .n { min-width: 24px; text-align: center; font-weight: 900; font-size: 1.2rem; }
 .dots { display: flex; gap: 8px; justify-content: center; }
 .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--yellow); }

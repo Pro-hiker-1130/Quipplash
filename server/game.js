@@ -4,7 +4,8 @@ const crypto = require('crypto');
 const PROMPT_PACK = require('../prompts.json');
 
 const MIN_PLAYERS = 3;
-const MAX_PLAYERS = 8;
+const MAX_PLAYERS = 10;
+const DEFAULT_PLAYER_COUNT = 4;
 const MAX_ANSWER = 80;
 const MAX_NAME = 12;
 const MAX_CUSTOM_PROMPT = 120;
@@ -61,7 +62,8 @@ class Room {
     this.players = []; // { id, token, name, socketId, connected, disconnectedAt, score }
     this.displays = new Set(); // socket ids of big-screen displays
     this.vipId = null;
-    this.settings = { familyFriendly: false };
+    // playerCount: how many players the VIP said are playing; the room fills up to it.
+    this.settings = { familyFriendly: false, playerCount: DEFAULT_PLAYER_COUNT };
     this.customPrompts = [];
     this.usedPrompts = new Set();
     this.lastActive = Date.now();
@@ -157,6 +159,21 @@ class Room {
 
   // ---------- lobby actions ----------
 
+  setPlayerCount(value) {
+    if (this.phase !== 'lobby') return 'Settings are locked once the game starts.';
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < MIN_PLAYERS || n > MAX_PLAYERS) {
+      return `Pick between ${MIN_PLAYERS} and ${MAX_PLAYERS} players.`;
+    }
+    if (n < this.players.length) return `${this.players.length} players are already in. Remove someone first.`;
+    this.settings.playerCount = n;
+    return null;
+  }
+
+  isFull() {
+    return this.players.length >= this.settings.playerCount;
+  }
+
   setFamilyFriendly(on) {
     if (this.phase !== 'lobby') return false;
     this.settings.familyFriendly = !!on;
@@ -189,6 +206,10 @@ class Room {
     const n = this.players.length;
     if (n < MIN_PLAYERS) return `Need at least ${MIN_PLAYERS} players.`;
     if (n > MAX_PLAYERS) return `At most ${MAX_PLAYERS} players.`;
+    if (n < this.settings.playerCount) {
+      const missing = this.settings.playerCount - n;
+      return `Waiting for ${missing} more player${missing === 1 ? '' : 's'}. Lower the player count to start without them.`;
+    }
     this.resetGame();
     for (const p of this.players) p.score = 0;
     this.startIntro(1);

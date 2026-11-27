@@ -5,7 +5,7 @@ const os = require('os');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
-const { GameManager, cleanText, MAX_NAME, MAX_PLAYERS } = require('./game');
+const { GameManager, cleanText, MAX_NAME } = require('./game');
 
 function createServer({ timeScale = Number(process.env.TIME_SCALE) || 1 } = {}) {
   const app = express();
@@ -83,8 +83,15 @@ function createServer({ timeScale = Number(process.env.TIME_SCALE) || 1 } = {}) 
     socket.on('create', (data = {}, cb) => {
       const name = validName(data.name);
       if (!name) return ack(cb, { error: 'Pick a nickname first.' });
-      leaveCurrent(socket);
       const room = games.createRoom();
+      if (data.playerCount != null) {
+        const err = room.setPlayerCount(data.playerCount);
+        if (err) {
+          games.rooms.delete(room.code);
+          return ack(cb, { error: err });
+        }
+      }
+      leaveCurrent(socket);
       const player = room.addPlayer(name, socket.id);
       socket.data = { code: room.code, playerId: player.id };
       ack(cb, { ok: true, code: room.code, token: player.token, name });
@@ -106,7 +113,9 @@ function createServer({ timeScale = Number(process.env.TIME_SCALE) || 1 } = {}) 
         return sendState(room);
       }
       if (room.phase !== 'lobby') return ack(cb, { error: 'That game already started. Wait for the next one!' });
-      if (room.players.length >= MAX_PLAYERS) return ack(cb, { error: 'That room is full.' });
+      if (room.isFull()) {
+        return ack(cb, { error: `That room is full (${room.settings.playerCount} players). Ask the VIP to raise the player count.` });
+      }
       leaveCurrent(socket);
       const player = room.addPlayer(name, socket.id);
       socket.data = { code: room.code, playerId: player.id };
@@ -149,6 +158,7 @@ function createServer({ timeScale = Number(process.env.TIME_SCALE) || 1 } = {}) 
     });
 
     socket.on('settings', action((room, p, d) => {
+      if (d.playerCount != null) return room.setPlayerCount(d.playerCount);
       if (!room.setFamilyFriendly(d.familyFriendly)) return 'Settings are locked once the game starts.';
     }, { vipOnly: true }));
 

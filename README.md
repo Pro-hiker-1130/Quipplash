@@ -1,6 +1,6 @@
 # 🎤 Punchline Panic
 
-A real-time multiplayer party game for 3–8 players. Everyone plays in their phone's browser, so nobody installs anything. Each player gets prompts like *"The worst thing to hear from your dentist: ___"*, writes the funniest answer they can, and then everyone votes on the matchups.
+A real-time multiplayer party game for 3–10 players. Everyone plays in their phone's browser, so nobody installs anything. Each player gets prompts like *"The worst thing to hear from your dentist: ___"*, writes the funniest answer they can, and then everyone votes on the matchups.
 
 - **Phones-only mode** (default): every phone shows the matchups, votes and scores.
 - **Big Screen mode** (optional): a laptop or TV shows the matchups and the scoreboard, and phones only show each player's own inputs.
@@ -21,9 +21,9 @@ The server prints something like:
   On your Wi-Fi:      http://192.168.1.23:3000   <- open this on phones
 ```
 
-1. Open the **Wi-Fi URL** on your phone and tap **Create a new room**. You are now the **VIP**.
+1. Open the **Wi-Fi URL** on your phone, set **How many players?** (3–10, including you) and tap **Create a new room**. You are now the **VIP**.
 2. Friends open the same URL, enter the 4-letter room code and a nickname, and join. You can also tap **Invite friends** to share a link that fills in the code for them.
-3. When 3–8 players are in, the VIP taps **Start**.
+3. Once that many players have joined, the VIP taps **Start**. The room stops accepting new players when it's full. If someone can't make it, the VIP lowers the player count in the lobby and starts without them.
 
 To use a TV or laptop as the Big Screen, open the URL on it and tap **📺 Use this device as the Big Screen**. From there you can either host a new room on that screen, in which case the first phone to join becomes the VIP, or show a room that already exists. If the computer running the server is also the Big Screen, it shows the Wi-Fi address for phones to use automatically.
 
@@ -42,6 +42,7 @@ To use a TV or laptop as the Big Screen, open the URL on it and tap **📺 Use t
 The phase moves on as soon as everyone has answered or voted, so nobody waits for the full timer. The VIP can tap **Next ▸** to skip ahead on reveal and scoreboard screens.
 
 ### VIP settings (lobby)
+- **Players**: change how many players the room is waiting for (3–10). It can't go below the number already in the room. A room created from the Big Screen starts at 4.
 - **Family friendly**: uses only the PG prompts (123 of the 180 built-in prompts).
 - **Custom prompts**: add your own prompts (up to 120 characters each). They are used before the built-in ones.
 - Tap ✕ next to a player to remove them.
@@ -92,7 +93,7 @@ The server is the single source of truth. After every change it sends each clien
 npm test
 ```
 
-The test boots the real server with timers sped up and plays complete games with simulated clients. It covers 3, 5 and 8 players, a Big Screen display, the family-friendly filter, custom prompts, missing answers and forfeits, refresh/reconnect, reclaiming a spot by nickname, the VIP handoff, players leaving mid-game, and Play again. At every step it checks the game rules: 2 prompts per player, 2 players per prompt, authors blocked from voting on their own matchup, the scoring and Clean Sweep math, the 80-character limit and the winner.
+The test boots the real server with timers sped up and plays complete games with simulated clients. It covers 3, 5 and 10 players, the player-count setting, a Big Screen display, the family-friendly filter, custom prompts, missing answers and forfeits, refresh/reconnect, reclaiming a spot by nickname, the VIP handoff, players leaving mid-game, and Play again. At every step it checks the game rules: 2 prompts per player, 2 players per prompt, authors blocked from voting on their own matchup, the scoring and Clean Sweep math, the 80-character limit and the winner.
 
 Set `TIME_SCALE=0.2 npm start` to play a quick manual game with every timer at 20% of its normal length.
 
