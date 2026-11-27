@@ -236,6 +236,8 @@ details[open] > summary::after { content: "▴"; }
 .result .answer-text { font-size: 1.25rem; font-weight: 800; }
 .result .meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 8px; }
 .result .author { font-weight: 800; color: var(--blue); }
+.reveal-pop { display: inline-block; animation: author-pop .5s .35s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes author-pop { from { transform: scale(0); opacity: 0; } }
 .result .pts { font-weight: 900; color: #0e9f85; font-size: 1.2rem; white-space: nowrap; }
 .result .voters { font-size: .85rem; color: var(--muted); margin-top: 4px; }
 .bar { height: 10px; border-radius: 999px; background: #eee6f9; overflow: hidden; margin-top: 8px; }

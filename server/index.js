@@ -199,7 +199,7 @@ function createServer({ timeScale = Number(process.env.TIME_SCALE) || 1 } = {}) 
     }));
 
     // Final votes can be taken back, so the ticker (not this handler) moves on once all are spent.
-    socket.on('finalVote', action((room, p, d) => room.castFinalVote(p.id, d.authorId, d.delta > 0 ? 1 : -1)));
+    socket.on('finalVote', action((room, p, d) => room.castFinalVote(p.id, d.answerId, d.delta > 0 ? 1 : -1)));
 
     socket.on('disconnect', () => leaveCurrent(socket));
   });

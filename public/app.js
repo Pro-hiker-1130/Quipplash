@@ -405,6 +405,11 @@
   }
 
   function waitingLine() {
+    // During a matchup only a count is shown: listing names would reveal the two authors.
+    if (state.matchup) {
+      const k = state.matchup.votesMissing;
+      return k ? `<p class="center small muted">Waiting for ${k} more vote${k === 1 ? '' : 's'}…</p>` : '';
+    }
     const w = state.players.filter((p) => p.waiting);
     return w.length ? `<p class="center small muted">Waiting on: ${w.map((p) => esc(p.name)).join(', ')}</p>` : '';
   }
@@ -444,13 +449,20 @@
     };
   }
 
-  function resultCard(side, maxVotes, isWinner) {
+  // Authors stay anonymous unless their answer won.
+  function authorTag(side) {
+    if (side.author) return `<span class="author reveal-pop">✍️ ${esc(side.author)}</span>`;
+    if (side.mine) return '<span class="muted">🤫 Yours (hidden)</span>';
+    return '<span class="muted">🤫 Anonymous</span>';
+  }
+
+  function resultCard(side, maxVotes) {
     const pct = maxVotes ? Math.round((side.votes / maxVotes) * 100) : 0;
-    return `<div class="card result ${isWinner ? 'win' : ''}">
+    return `<div class="card result ${side.won ? 'win' : ''}">
       ${side.sweep ? '<span class="badge">CLEAN SWEEP!</span>' : ''}
       <p class="answer-text">${side.answer ? esc(side.answer) : '<span class="noanswer">No answer</span>'}</p>
       <div class="bar"><div style="width:${pct}%"></div></div>
-      <div class="meta"><span class="author">${esc(side.author)}</span><span class="muted">${side.votes} vote${side.votes === 1 ? '' : 's'}</span><span class="pts">+${fmt(side.points)}</span></div>
+      <div class="meta">${authorTag(side)}<span class="muted">${side.votes} vote${side.votes === 1 ? '' : 's'}</span><span class="pts">+${fmt(side.points)}</span></div>
       ${side.voters && side.voters.length ? `<p class="voters">Voted by ${side.voters.map(esc).join(', ')}</p>` : ''}
     </div>`;
   }
@@ -460,22 +472,22 @@
     const compact = !state.isDisplay && state.hasDisplay;
     if (r.final) {
       const max = Math.max(1, ...r.entries.map((e) => e.votes));
-      const mine = state.me && r.entries.find((e) => e.authorId === state.me.id);
+      const mine = r.entries.find((e) => e.mine);
       return {
         key: `reveal-final-${compact}`,
         html: `<div class="topbar"><span class="pill">Final Round results</span>${skipButton()}</div>
           <div class="card"><p class="prompt">${esc(r.prompt)}</p></div>
           ${compact
             ? `<div class="card dark center"><div class="big-emoji">📺</div><p>Results are on the big screen!</p>${mine ? `<p>You got <b>${mine.votes}</b> vote(s): <b>+${fmt(mine.points)}</b></p>` : ''}</div>`
-            : `<div class="stack final-grid">${r.entries.map((e, i) => resultCard(e, max, i === 0 && e.votes > 0)).join('')}</div>`}`,
+            : `<div class="stack final-grid">${r.entries.map((e) => resultCard(e, max)).join('')}</div>`}`,
       };
     }
     const total = r.sides[0].votes + r.sides[1].votes;
-    const note = r.nobody ? 'Nobody answered this one! 🦗' : r.forfeit != null ? `${esc(r.sides[r.forfeit].author)} didn't answer — automatic win!` : '';
-    const mine = state.me && r.sides.find((s) => s.authorId === state.me.id);
+    const note = r.nobody ? 'Nobody answered this one! 🦗' : r.forfeit != null ? "One player didn't answer — automatic win!" : '';
+    const mine = r.sides.find((s) => s.mine);
     const body = compact
       ? `<div class="card dark center"><div class="big-emoji">📺</div><p>Check the big screen!</p>${mine ? `<p>Your answer got <b>${mine.votes}</b> vote(s): <b>+${fmt(mine.points)}</b>${mine.sweep ? ' 🧹 Clean Sweep!' : ''}</p>` : ''}</div>`
-      : `<div class="answers">${r.sides.map((s, i) => resultCard(s, total, r.winner === i)).join('<div class="vs">VS</div>')}</div>`;
+      : `<div class="answers">${r.sides.map((s) => resultCard(s, total)).join('<div class="vs">VS</div>')}</div>`;
     return {
       key: `reveal-${state.round}-${state.matchupInfo.index}-${compact}`,
       html: `<div class="topbar"><span class="pill">${roundLabel(state.round)} · ${state.matchupInfo.index + 1}/${state.matchupInfo.total}</span>${skipButton()}</div>
@@ -596,7 +608,7 @@
         if (res.error) render();
         break;
       }
-      case 'fv': send('finalVote', { authorId: el.dataset.id, delta: Number(el.dataset.delta) }); break;
+      case 'fv': send('finalVote', { answerId: el.dataset.id, delta: Number(el.dataset.delta) }); break;
       case 'reload': location.reload(); break;
       default:
     }

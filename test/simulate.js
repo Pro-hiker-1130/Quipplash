@@ -165,6 +165,11 @@ async function playGame(bots, { behave = () => 'answer', display = null, onAnswe
         if (state.phase === 'vote') {
           await Promise.all(bots.map((b) => b.waitFor((s) => s.phase === 'vote' && s.matchup.index === m, 'vote sync')));
           for (const a of host.state.matchup.answers) assert.ok(a.length <= 80, 'answers capped at 80 chars');
+          // Anonymous voting: nothing in the view says who wrote what, not even who we're waiting on.
+          for (const b of bots) {
+            assert.deepEqual(Object.keys(b.state.matchup).sort(), ['answers', 'index', 'isAuthor', 'myVote', 'prompt', 'total', 'votesMissing']);
+            assert.ok(b.state.players.every((p) => !p.waiting), 'waiting list hidden during matchups');
+          }
           await Promise.all(
             bots.map(async (b) => {
               const choice = Math.random() < 0.7 ? 0 : 1;
@@ -180,12 +185,30 @@ async function playGame(bots, { behave = () => 'answer', display = null, onAnswe
         const mult = round;
         const total = sides[0].votes + sides[1].votes;
         assert.ok(total <= n - 2, 'never more votes than eligible voters');
-        for (const side of sides) {
+        sides.forEach((side, i) => {
           const sweep = total > 0 && side.votes === total;
           assert.equal(side.sweep, sweep, 'sweep flag');
           assert.equal(side.points, side.votes * 100 * mult + (sweep ? 250 * mult : 0), 'points formula');
-          scores[side.authorId] += side.points;
-        }
+          // Only the winning answer's author is revealed; a tie reveals nobody.
+          assert.equal(side.won, rev.result.winner === i, 'won flag');
+          assert.equal(side.author != null, side.won, 'author shown only for the winner');
+          assert.equal(side.authorId, undefined, 'author ids never sent');
+        });
+        // Each player can find their own answer (and only theirs) via `mine`.
+        let owners = 0;
+        await Promise.all(
+          bots.map(async (b) => {
+            const s = await b.waitFor((x) => x.phase === 'reveal' && x.matchupInfo.index === m, 'reveal sync');
+            const mineSides = s.result.sides.filter((x) => x.mine);
+            assert.ok(mineSides.length <= 1);
+            if (mineSides.length) {
+              owners++;
+              scores[s.me.id] += mineSides[0].points;
+              if (mineSides[0].won) assert.equal(mineSides[0].author, s.me.name, 'winner named correctly');
+            }
+          })
+        );
+        assert.equal(owners, 2, 'both authors see their own answer');
         if (display) await display.waitFor((s) => s.phase === 'reveal' && s.matchupInfo.index === m, 'display reveal');
         await host.emit('skip');
       }
@@ -200,16 +223,18 @@ async function playGame(bots, { behave = () => 'answer', display = null, onAnswe
         await Promise.all(
           bots.map(async (b) => {
             const fv = b.state.finalVote;
+            const playerIds = new Set(b.state.players.map((p) => p.id));
+            assert.ok(fv.answers.every((a) => !playerIds.has(a.id)), 'final answer ids are not player ids');
             const own = fv.answers.find((a) => a.mine);
-            if (own) assert.ok((await b.emit('finalVote', { authorId: own.id, delta: 1 })).error, 'no self votes');
+            if (own) assert.ok((await b.emit('finalVote', { answerId: own.id, delta: 1 })).error, 'no self votes');
             const others = fv.answers.filter((a) => !a.mine);
             if (!others.length) return;
             // add a vote and take it back, then spend all 3
             const first = pick(others);
-            assert.ok((await b.emit('finalVote', { authorId: first.id, delta: 1 })).ok);
-            assert.ok((await b.emit('finalVote', { authorId: first.id, delta: -1 })).ok);
+            assert.ok((await b.emit('finalVote', { answerId: first.id, delta: 1 })).ok);
+            assert.ok((await b.emit('finalVote', { answerId: first.id, delta: -1 })).ok);
             for (let i = 0; i < 3; i++) {
-              const res = await b.emit('finalVote', { authorId: pick(others).id, delta: 1 });
+              const res = await b.emit('finalVote', { answerId: pick(others).id, delta: 1 });
               if (b.state.phase !== 'vote') break;
               assert.ok(res.ok || res.error === 'Not voting right now.', JSON.stringify(res));
             }
@@ -219,10 +244,21 @@ async function playGame(bots, { behave = () => 'answer', display = null, onAnswe
       const rev = await host.waitFor((s) => s.phase === 'reveal' && s.round === 3, 'final reveal');
       const total = rev.result.entries.reduce((s, e) => s + e.votes, 0);
       assert.ok(total <= n * 3, 'at most 3 votes each');
+      const top = Math.max(0, ...rev.result.entries.map((e) => e.votes));
       for (const e of rev.result.entries) {
         assert.equal(e.points, e.votes * 300 + (e.sweep ? 750 : 0), 'final points formula');
-        scores[e.authorId] += e.points;
+        assert.equal(e.won, top > 0 && e.votes === top, 'final won flag');
+        assert.equal(e.author != null, e.won, 'final: only winners are named');
+        assert.equal(e.authorId, undefined, 'author ids never sent');
       }
+      await Promise.all(
+        bots.map(async (b) => {
+          const s = await b.waitFor((x) => x.phase === 'reveal' && x.round === 3, 'final reveal sync');
+          const mine = s.result.entries.filter((e) => e.mine);
+          assert.equal(mine.length, 1, 'each player sees their own final answer');
+          scores[s.me.id] += mine[0].points;
+        })
+      );
       await host.emit('skip');
     }
   }

@@ -81,6 +81,8 @@ class Room {
     this.votes = new Map(); // rounds 1-2: voterId -> 0|1. final: voterId -> { authorId: count }
     this.result = null;
     this.lastRoundScores = null;
+    // Secret per game, so final-round answer ids can't be traced back to player ids.
+    this.salt = randomId(8);
   }
 
   get t() {
@@ -421,11 +423,17 @@ class Room {
     return others.length ? FINAL_VOTES : 0;
   }
 
-  castFinalVote(voterId, authorId, delta) {
+  // Anonymous id for a final-round answer: voters see this, never the author's player id.
+  finalAnswerKey(authorId) {
+    return crypto.createHash('sha256').update(this.salt + this.prompts[0].id + authorId).digest('hex').slice(0, 12);
+  }
+
+  castFinalVote(voterId, answerKey, delta) {
     if (this.phase !== 'vote' || this.round !== 3) return 'Not voting right now.';
     if (!this.player(voterId)) return 'Unknown player.';
+    const authorId = this.finalVotableAnswers().find((id) => this.finalAnswerKey(id) === answerKey);
+    if (!authorId) return 'Invalid answer.';
     if (authorId === voterId) return "You can't vote for yourself!";
-    if (!this.finalVotableAnswers().includes(authorId)) return 'Invalid answer.';
     const alloc = this.votes.get(voterId) || {};
     const current = alloc[authorId] || 0;
     if (delta > 0) {
@@ -558,9 +566,33 @@ class Room {
       .sort((a, b) => b.score - a.score);
   }
 
+  // Results as players see them: only a winning answer's author is named; everyone else stays
+  // anonymous. `mine` lets each player find their own answer without exposing anyone else's.
+  publicResult(viewerId) {
+    const r = this.result;
+    const reveal = (side, won) => ({
+      answer: side.answer,
+      votes: side.votes,
+      voters: side.voters,
+      points: side.points,
+      sweep: side.sweep,
+      won,
+      mine: side.authorId === viewerId,
+      author: won ? side.author : null,
+    });
+    if (r.final) {
+      const top = Math.max(0, ...r.entries.map((e) => e.votes));
+      return { ...r, entries: r.entries.map((e) => reveal(e, top > 0 && e.votes === top)) };
+    }
+    return { ...r, sides: r.sides.map((side, i) => reveal(side, r.winner === i)) };
+  }
+
   view(viewerId, isDisplay = false) {
     const me = viewerId ? this.player(viewerId) : null;
     const pending = new Set(this.pendingPlayers().map((p) => p.id));
+    // While a matchup is being voted on, who we're waiting for would give away the two authors
+    // (they're the only ones not voting), so only the number of missing votes is shared.
+    const hideWaiting = this.phase === 'vote' && this.round < 3;
     const v = {
       code: this.code,
       phase: this.phase,
@@ -579,7 +611,7 @@ class Room {
         score: p.score,
         connected: p.connected,
         vip: p.id === this.vipId,
-        waiting: pending.has(p.id),
+        waiting: !hideWaiting && pending.has(p.id),
       })),
       me: me ? { id: me.id, name: me.name, score: me.score, vip: me.id === this.vipId } : null,
       customPromptCount: this.customPrompts.filter((p) => !p.used).length,
@@ -607,29 +639,28 @@ class Room {
           answers: prompt.authors.map((id) => prompt.answers[id]),
           isAuthor: !!me && prompt.authors.includes(me.id),
           myVote: me && this.votes.has(me.id) ? this.votes.get(me.id) : null,
+          votesMissing: pending.size,
         };
       } else {
         const alloc = (me && this.votes.get(me.id)) || {};
         v.finalVote = {
           prompt: prompt.text,
           votesLeft: me ? this.finalVotesAllowed(me.id) - this.finalVotesUsed(me.id) : 0,
-          // Shuffle-stable order without revealing authors: sort by a hash of the answer id.
+          // Anonymous ids, sorted so the order is stable but says nothing about who wrote what.
           answers: this.finalVotableAnswers()
             .map((id) => ({
-              id,
+              id: this.finalAnswerKey(id),
               text: prompt.answers[id],
               mine: !!me && id === me.id,
               myVotes: alloc[id] || 0,
-              key: crypto.createHash('md5').update(prompt.id + id).digest('hex'),
             }))
-            .sort((a, b) => (a.key < b.key ? -1 : 1))
-            .map(({ key, ...rest }) => rest),
+            .sort((a, b) => (a.id < b.id ? -1 : 1)),
         };
       }
     }
 
     if (this.phase === 'reveal' && this.result) {
-      v.result = this.result;
+      v.result = this.publicResult(me ? me.id : null);
       if (this.round < 3) v.matchupInfo = { index: this.matchIndex, total: this.matchups.length };
     }
 
